@@ -1,0 +1,61 @@
+\section{Windowing and the Short-Time Fourier Transform}
+\label{sec:stft}
+
+\emph{Code mapping: \texttt{stft.py} (windows, \texttt{stft}, \texttt{istft}, COLA check).}
+
+Speech and music are \emph{non-stationary}: their spectra change over tens of milliseconds. A single DFT of a whole recording hides when each frequency occurs. The remedy is to analyse short, overlapping frames.
+
+\subsection{Definition}
+
+Fix a frame length $N$, a hop size $H\le N$, and an analysis window $w[n]$, $n=0,\dots,N-1$.
+
+\begin{definition}[STFT]
+The short-time Fourier transform of $x$ is
+\begin{equation}\label{eq:stft}
+  X[k,m]=\sum_{n=0}^{N-1}w[n]\,x[n+mH]\,e^{-\im 2\pi kn/N},
+\end{equation}
+for frame index $m$ and bin $k$. It is the DFT of the $m$-th windowed frame.
+\end{definition}
+
+The signal is padded (reflect padding of $N/2$ samples at each end) so that frame $m$ is centred at sample $mH$. The result is arranged as an array of shape $(N/2+1,\ \text{number of frames})$.
+
+\subsection{Windows and spectral leakage}
+
+Taking a frame is multiplication by a rectangular window. By the dual of Theorem~\ref{thm:conv}, multiplying by $w$ in time convolves the true spectrum with $W(f)$, the transform of the window, in frequency. A sinusoid therefore appears smeared across neighbouring bins: \emph{spectral leakage}.
+
+The rectangular window has the narrowest main lobe but high side lobes (first side lobe about $-13$\,dB). The \emph{Hann} window,
+\begin{equation}\label{eq:hann}
+  w[n]=\tfrac12\Bigl(1-\cos\tfrac{2\pi n}{N}\Bigr),\qquad n=0,\dots,N-1,
+\end{equation}
+(the \emph{periodic} form, appropriate for spectral analysis) has much lower side lobes (about $-31$\,dB, decaying quickly) at the price of a main lobe twice as wide~\cite{harris}.
+
+\subsection{Time--frequency trade-off}
+
+Let $\Delta t$ and $\Delta f$ be the root-mean-square widths of the energy distributions of a window in time and frequency. The Gabor (Heisenberg) uncertainty principle states
+\begin{equation}\label{eq:uncertainty}
+  \Delta t\,\Delta f\ \ge\ \frac{1}{4\pi}.
+\end{equation}
+Long windows give fine frequency resolution but blur events in time; short windows do the opposite. For speech at $\fs=16$\,kHz, $N=512$ (32\,ms) is a common compromise.
+
+\subsection{Synthesis by weighted overlap-add}
+
+After modifying $X[k,m]$ (Sections~\ref{sec:specsub}--\ref{sec:wiener}) we need to return to the time domain. Let $x_m[n]=\mathrm{IDFT}\{X[\cdot,m]\}[n]$ be the inverse DFT of frame $m$, and use a synthesis window $w_s=w$. The weighted overlap-add (WOLA) estimate is
+\begin{equation}\label{eq:wola}
+  \hat x[n]=\frac{\displaystyle\sum_{m}w[n-mH]\;x_m[n-mH]}{\displaystyle\sum_{m}w^2[n-mH]} .
+\end{equation}
+
+\begin{proposition}[Perfect reconstruction]\label{prop:pr}
+If $X$ is unmodified, then $\hat x[n]=x[n]$ at every $n$ where $\sum_m w^2[n-mH]>0$.
+\end{proposition}
+
+\begin{proof}
+Without modification, $x_m[n']=w[n']\,x[n'+mH]$ for $0\le n'<N$ (Proposition~\ref{prop:inversion}). Put $n'=n-mH$:
+\[
+  \sum_m w[n-mH]\,x_m[n-mH]=\sum_m w^2[n-mH]\,x[n],
+\]
+which is $x[n]$ times the denominator of~\eqref{eq:wola}. \qedhere
+\end{proof}
+
+\begin{remark}[Hann at 75\% overlap]
+For the periodic Hann window with $H=N/4$, writing $\theta=\pi n/N$ gives $w^2[n]=\sin^4\theta$, and $\sin^4\theta=\tfrac18(3-4\cos2\theta+\cos4\theta)$. Summing over the four shifts $\theta+r\pi/4$, $r=0,\dots,3$, the cosine terms cancel, leaving $\sum_m w^2[n-mH]=3/2$ for all $n$ away from the signal edges. The denominator in~\eqref{eq:wola} is therefore constant, which is the property tested by the code's COLA check. Dividing by the denominator explicitly (rather than assuming a constant) makes reconstruction correct at the edges and for any admissible $(w,H)$.
+\end{remark}

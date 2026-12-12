@@ -1,0 +1,24 @@
+\section{Extensions (Stretch Goals)}
+\label{sec:ext}
+
+\emph{Optional; not required for v1.0.}
+
+\subsection{Wavelet soft-threshold denoising}
+
+A discrete wavelet transform represents a signal by coefficients $c_j$ at several scales. For signals that are sparse in the wavelet domain, noise spreads roughly evenly over all coefficients while the signal concentrates in a few large ones. \emph{Soft thresholding}~\cite{donoho} shrinks every coefficient toward zero:
+\begin{equation}\label{eq:soft}
+  \eta_\tau(c)=\sgn(c)\,\max\bigl(\abs{c}-\tau,\,0\bigr).
+\end{equation}
+With $L$ coefficients and noise standard deviation $\sigma$, the universal threshold is
+\begin{equation}\label{eq:universal}
+  \tau=\sigma\sqrt{2\ln L},
+\end{equation}
+where $\sigma$ is commonly estimated from the finest-scale coefficients by the median absolute deviation, $\hat\sigma=\mathrm{median}(\abs{c})/0.6745$. Comparing this against the Fourier-domain methods shows when time-localised bases beat frequency-localised ones.
+
+\subsection{Minimum-statistics noise tracking}
+
+Assumption (A3) (a noise-only segment is available) fails for many real recordings. Minimum-statistics methods track $\hat\lambda_d[k,m]$ over time by following the minimum of a smoothed periodogram over a sliding window, with a bias correction. Implementing one would let the pipeline run without a noise profile, and the comparison with the oracle-profile results would quantify the cost of removing (A3).
+
+\subsection{Learned denoisers}
+
+A small neural network can be trained to predict the gain mask $G[k,m]$ from $\abs{Y[k,m]}$. This fits the existing architecture: the network is simply another implementation of the \texttt{Denoiser} protocol. A sensible comparison is classical methods versus a small learned model on the same benchmark.

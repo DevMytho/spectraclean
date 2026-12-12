@@ -1,0 +1,71 @@
+\section{The Additive Noise Model}
+\label{sec:noise}
+
+\emph{Code mapping: \texttt{noise.py} (\texttt{add\_noise}, \texttt{estimate\_noise\_psd}).}
+
+\subsection{Model and assumptions}
+
+We observe
+\begin{equation}\label{eq:additive}
+  y[n]=s[n]+d[n],
+\end{equation}
+where $s$ is the clean signal and $d$ is additive noise. Since the DFT is linear, the STFT satisfies
+\begin{equation}\label{eq:additive-stft}
+  Y[k,m]=S[k,m]+D[k,m].
+\end{equation}
+
+\textbf{Assumptions (A1--A3).}
+\begin{enumerate}
+  \item[(A1)] $s$ and $d$ are zero-mean and uncorrelated.
+  \item[(A2)] The noise is (locally) stationary: its power spectrum does not change over the duration of the recording or noise estimate.
+  \item[(A3)] A noise-only segment of the recording is available for estimating the noise spectrum.
+\end{enumerate}
+Each is an idealisation, and the experiments should probe violations of A2 and A3.
+
+\subsection{Power spectral densities}
+
+For a bin $(k,m)$ define the per-bin powers
+\[
+  \lamS[k]=\E\abs{S[k,m]}^2,\qquad \lamD[k]=\E\abs{D[k,m]}^2 .
+\]
+Under (A1) the cross term $\E[S\conj{D}]$ vanishes, so
+\begin{equation}\label{eq:power-add}
+  \E\abs{Y[k,m]}^2=\lamS[k]+\lamD[k].
+\end{equation}
+This identity is the basis of both denoisers: noisy power overestimates clean power by exactly the noise power, on average.
+
+\begin{proposition}[White noise]\label{prop:white}
+If $d[n]$ is zero-mean white noise with variance $\sigma^2$, then for every bin
+\[
+  \lamD[k]=\sigma^2\sum_{n=0}^{N-1}w^2[n].
+\]
+\end{proposition}
+
+\begin{proof}
+With $D[k,m]=\sum_{n}w[n]\,d[n+mH]\,e^{-\im 2\pi kn/N}$,
+\[
+  \E\abs{D[k,m]}^2=\sum_{n,n'}w[n]\,w[n']\,\E\bigl[d[n+mH]\,d[n'+mH]\bigr]\,e^{-\im 2\pi k(n-n')/N}.
+\]
+Whiteness gives $\E[d[a]d[b]]=\sigma^2\delta_{ab}$, so only $n=n'$ survives and the exponential equals $1$. \qedhere
+\end{proof}
+
+\subsection{Setting a target SNR}
+
+Define the (global) signal-to-noise ratio in decibels as
+\begin{equation}\label{eq:snr}
+  \SNR_{\mathrm{dB}}=10\log_{10}\frac{\sum_n s^2[n]}{\sum_n d^2[n]} .
+\end{equation}
+To create a noisy signal at target $\SNR^\star_{\mathrm{dB}}$ from a clean signal $s$ and a raw noise draw $d_0$, scale the noise:
+\begin{equation}\label{eq:scale}
+  d=\alpha\,d_0,\qquad
+  \alpha=\sqrt{\frac{\sum_n s^2[n]}{\sum_n d_0^2[n]\;10^{\SNR^\star_{\mathrm{dB}}/10}}} .
+\end{equation}
+Substituting into~\eqref{eq:snr} confirms that the result equals $\SNR^\star_{\mathrm{dB}}$ exactly, which is the property checked in the tests.
+
+\subsection{Estimating the noise spectrum}
+
+Given $M$ noise-only frames $m=1,\dots,M$, estimate
+\begin{equation}\label{eq:psd-est}
+  \hat\lambda_d[k]=\frac1M\sum_{m=1}^{M}\abs{Y[k,m]}^2 .
+\end{equation}
+This estimator is unbiased for $\lamD[k]$ by definition. A single periodogram value is, however, very noisy: for Gaussian noise, $\abs{D[k,m]}^2$ is exponentially distributed, so its standard deviation equals its mean. Averaging over frames reduces the variance (by roughly $1/M$; less when frames overlap, since overlapping frames are correlated). This is why the noise profile should span many frames, typically at least $0.3$--$0.5$\,s.

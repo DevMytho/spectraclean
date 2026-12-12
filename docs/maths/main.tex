@@ -1,0 +1,90 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\input{notation}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{SpectraClean: Mathematical Foundations\\[0.3em]
+\large Fourier-Domain Audio Denoising}
+\author{Debasish Mishra}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report develops, from first principles, the mathematics used in the SpectraClean library: the Fourier transform and its discrete counterpart, windowed short-time analysis, a statistical model of additive noise, spectral subtraction, Wiener filtering, and evaluation metrics. Each result is stated precisely, with the assumptions under which it holds, and is mapped to a module in the code base.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\input{sections/01_fourier}
+\input{sections/02_sampling_dft}
+\input{sections/03_windowing_stft}
+\input{sections/04_noise_model}
+\input{sections/05_spectral_subtraction}
+\input{sections/06_wiener_filter}
+\input{sections/07_evaluation}
+\input{sections/08_extensions}
+
+\begin{thebibliography}{9}
+
+\bibitem{oppenheim}
+A.~V. Oppenheim and R.~W. Schafer,
+\emph{Discrete-Time Signal Processing}, 3rd ed.,
+Pearson, 2010.
+
+\bibitem{cooleytukey}
+J.~W. Cooley and J.~W. Tukey,
+``An algorithm for the machine calculation of complex Fourier series,''
+\emph{Mathematics of Computation}, 19(90):297--301, 1965.
+
+\bibitem{harris}
+F.~J. Harris,
+``On the use of windows for harmonic analysis with the discrete Fourier transform,''
+\emph{Proceedings of the IEEE}, 66(1):51--83, 1978.
+
+\bibitem{boll}
+S.~F. Boll,
+``Suppression of acoustic noise in speech using spectral subtraction,''
+\emph{IEEE Trans.\ Acoustics, Speech, and Signal Processing}, 27(2):113--120, 1979.
+
+\bibitem{ephraim}
+Y.~Ephraim and D.~Malah,
+``Speech enhancement using a minimum mean-square error short-time spectral amplitude estimator,''
+\emph{IEEE Trans.\ Acoustics, Speech, and Signal Processing}, 32(6):1109--1121, 1984.
+
+\bibitem{loizou}
+P.~C. Loizou,
+\emph{Speech Enhancement: Theory and Practice},
+CRC Press.
+
+\bibitem{leroux}
+J.~Le~Roux, S.~Wisdom, H.~Erdogan, and J.~R. Hershey,
+``SDR -- half-baked or well done?,''
+\emph{Proc.\ ICASSP}, 2019.
+
+\bibitem{taal}
+C.~H. Taal, R.~C. Hendriks, R.~Heusdens, and J.~Jensen,
+``An algorithm for intelligibility prediction of time--frequency weighted noisy speech,''
+\emph{IEEE Trans.\ Audio, Speech, and Language Processing}, 19(7):2125--2136, 2011.
+
+\bibitem{donoho}
+D.~L. Donoho and I.~M. Johnstone,
+``Ideal spatial adaptation by wavelet shrinkage,''
+\emph{Biometrika}, 81(3):425--455, 1994.
+
+\end{thebibliography}
+
+\end{document}

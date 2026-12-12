@@ -1,0 +1,43 @@
+\section{Evaluation Metrics}
+\label{sec:eval}
+
+\emph{Code mapping: \texttt{metrics.py}.}
+
+Let $s$ be the clean reference, $y$ the noisy input, and $\hat s$ the denoiser output, all of equal length $L$.
+
+\subsection{SNR and SNR improvement}
+
+The SNR of an estimate relative to the clean reference is
+\begin{equation}\label{eq:snr-out}
+  \SNR(s,\hat s)=10\log_{10}\frac{\sum_n s^2[n]}{\sum_n\bigl(s[n]-\hat s[n]\bigr)^2}\ \text{dB}.
+\end{equation}
+The input SNR is $\SNR(s,y)$ (equal to~\eqref{eq:snr} since $y-s=d$), and the improvement is
+\begin{equation}\label{eq:dsnr}
+  \Delta\SNR=\SNR(s,\hat s)-\SNR(s,y).
+\end{equation}
+Positive $\Delta\SNR$ means the output is closer to the clean signal than the input was. SNR is simple but sensitive to scaling and to time or phase misalignment.
+
+\subsection{Scale-invariant SDR}
+
+SI-SDR~\cite{leroux} removes sensitivity to the overall gain of the estimate. Project $\hat s$ onto $s$:
+\begin{equation}\label{eq:sisdr}
+  \alpha=\frac{\langle\hat s,s\rangle}{\norm{s}^2},\qquad
+  \text{SI-SDR}(s,\hat s)=10\log_{10}\frac{\norm{\alpha s}^2}{\norm{\alpha s-\hat s}^2}\ \text{dB}.
+\end{equation}
+The numerator is the energy of the part of $\hat s$ that is a scaled copy of the clean signal; the denominator is everything else. Replacing $\hat s$ by $c\hat s$ for any $c\neq0$ leaves the value unchanged, which is the property tested in the code.
+
+\subsection{Log-spectral distance}
+
+With $S$ and $\hat S$ the STFTs of $s$ and $\hat s$ (using $K$ bins and $M$ frames), and a small constant $\varepsilon>0$ for numerical stability,
+\begin{equation}\label{eq:lsd}
+  \mathrm{LSD}=\frac1M\sum_{m=1}^{M}\sqrt{\frac1K\sum_{k}\Bigl(10\log_{10}\bigl(\abs{S[k,m]}^2+\varepsilon\bigr)-10\log_{10}\bigl(\abs{\hat S[k,m]}^2+\varepsilon\bigr)\Bigr)^2}.
+\end{equation}
+Lower is better; it measures how closely the \emph{spectral shape} is reproduced, on a perceptually motivated log scale.
+
+\subsection{Perceptual and intelligibility metrics (optional)}
+
+PESQ (ITU-T P.862) predicts perceived speech quality, and STOI~\cite{taal} predicts intelligibility. They are computed with external packages and reported separately, since waveform metrics such as~\eqref{eq:snr-out} can disagree with listening tests (for instance when musical noise is present).
+
+\subsection{Reporting protocol}
+
+For each method, input SNR and noise type, report the mean and standard deviation of $\Delta\SNR$ and SI-SDR over all test utterances, with fixed random seeds. Always include the unprocessed noisy input and a simple band-pass filter as baselines; a method that does not beat them has not demonstrated value.

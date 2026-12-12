@@ -1,0 +1,68 @@
+\section{Sampling and the Discrete Fourier Transform}
+\label{sec:dft}
+
+\emph{Code mapping: \texttt{dft.py} (naive DFT, radix-2 FFT).}
+
+\subsection{Sampling and aliasing}
+
+A digital signal is a sequence of samples $x[n]=x(n\Ts)$, where $\Ts=1/\fs$ and $\fs$ is the sampling rate in hertz.
+
+\begin{theorem}[Nyquist--Shannon]\label{thm:nyquist}
+If $X(f)=0$ for $\abs{f}>B$ and $\fs>2B$, then $x$ is determined by its samples:
+\[
+  x(t)=\sum_{n\in\Z}x[n]\,\sinc\!\bigl(\fs t-n\bigr),\qquad \sinc(u)=\frac{\sin(\pi u)}{\pi u}.
+\]
+\end{theorem}
+
+The frequency $\fs/2$ is the \emph{Nyquist frequency}. If the condition fails, distinct frequencies become indistinguishable (\emph{aliasing}): for any integer $k$,
+\[
+  \cos\!\bigl(2\pi (f+k\fs)\,n\Ts\bigr)=\cos\!\bigl(2\pi f n\Ts + 2\pi k n\bigr)=\cos(2\pi f n\Ts).
+\]
+In practice, recorded audio has already been low-pass filtered before sampling; our denoisers operate on the resulting samples.
+
+\subsection{The discrete Fourier transform}
+
+\begin{definition}[DFT]
+For a finite sequence $x[0],\dots,x[N-1]$, the DFT is
+\begin{equation}\label{eq:dft}
+  X[k]=\sum_{n=0}^{N-1}x[n]\,W_N^{kn},\qquad W_N=e^{-\im 2\pi/N},\quad k=0,\dots,N-1,
+\end{equation}
+and the inverse DFT is
+\begin{equation}\label{eq:idft}
+  x[n]=\frac1N\sum_{k=0}^{N-1}X[k]\,W_N^{-kn}.
+\end{equation}
+\end{definition}
+
+\begin{proposition}[Inversion]\label{prop:inversion}
+Equations~\eqref{eq:dft} and~\eqref{eq:idft} are inverse to each other.
+\end{proposition}
+
+\begin{proof}
+First, for integers $m$, $\sum_{k=0}^{N-1}W_N^{-km}=N$ if $N\mid m$, and $0$ otherwise. Indeed, if $N\nmid m$ then $r=W_N^{-m}\neq 1$ and $r^N=1$, so the geometric sum equals $(1-r^N)/(1-r)=0$. Now substitute~\eqref{eq:dft} into the right-hand side of~\eqref{eq:idft}:
+\[
+  \frac1N\sum_{k}\sum_{l}x[l]\,W_N^{kl}W_N^{-kn}
+  =\sum_{l}x[l]\;\frac1N\sum_{k}W_N^{-k(n-l)}
+  =\sum_{l}x[l]\,\delta_{n,l}=x[n],
+\]
+where $n-l$ ranges over $\{-(N-1),\dots,N-1\}$ and is divisible by $N$ only when $l=n$. \qedhere
+\end{proof}
+
+\subsection{Interpretation and key properties}
+
+\begin{itemize}
+  \item \textbf{Frequency of bin $k$:} $f_k=k\,\fs/N$ for $0\le k\le N/2$. The frequency \emph{resolution} is $\Delta f=\fs/N$: longer frames give finer resolution.
+  \item \textbf{Conjugate symmetry:} for real $x$, $X[N-k]=\conj{X[k]}$. Only bins $k=0,\dots,\lfloor N/2\rfloor$ are independent, giving $N/2+1$ bins (the \emph{one-sided} spectrum).
+  \item \textbf{Parseval:}
+  \begin{equation}\label{eq:parseval-dft}
+    \sum_{n=0}^{N-1}\abs{x[n]}^2=\frac1N\sum_{k=0}^{N-1}\abs{X[k]}^2 .
+  \end{equation}
+  \item \textbf{Circular convolution:} $\mathrm{DFT}\{x\circledast h\}[k]=X[k]H[k]$, where $(x\circledast h)[n]=\sum_{l}x[l]\,h[(n-l)\bmod N]$. Multiplying DFTs implements \emph{circular} (wrap-around) convolution, which differs from linear convolution unless frames are zero-padded; this is one reason overlap-add synthesis is needed (Section~\ref{sec:stft}).
+\end{itemize}
+
+\subsection{Fast Fourier transform}
+
+Evaluating~\eqref{eq:dft} directly costs $O(N^2)$ operations. The radix-2 Cooley--Tukey algorithm~\cite{cooleytukey} (for $N$ a power of two) splits the sum into even and odd indices. Write $E[k]$ and $O[k]$ for the length-$N/2$ DFTs of $x[0],x[2],\dots$ and $x[1],x[3],\dots$. Then, for $0\le k<N/2$,
+\begin{equation}\label{eq:fft}
+  X[k]=E[k]+W_N^{k}\,O[k],\qquad X[k+N/2]=E[k]-W_N^{k}\,O[k],
+\end{equation}
+because $W_N^{k+N/2}=-W_N^{k}$. Applying this recursively yields $O(N\log N)$ complexity. The implementation plan is: (i) naive DFT, (ii) recursive FFT from~\eqref{eq:fft}, (iii) iterative in-place version, each tested against \texttt{numpy.fft}.

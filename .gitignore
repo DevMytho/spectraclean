@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# LaTeX build output (the committed PDF is regenerated on demand)
+docs/maths/*.aux
+docs/maths/*.log
+docs/maths/*.out
+docs/maths/*.toc
+docs/maths/*.fls
+docs/maths/*.fdb_latexmk
+
+# Local data: never commit audio datasets
+data/*
+!data/README.md
+
+# Streamlit previews
+/tmp/spectraclean_*.wav
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

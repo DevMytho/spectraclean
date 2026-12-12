@@ -1,0 +1,54 @@
+\section{Spectral Subtraction}
+\label{sec:specsub}
+
+\emph{Code mapping: \texttt{filters/spectral\_subtraction.py}.}
+
+\subsection{Derivation}
+
+From~\eqref{eq:power-add}, the clean power in a bin is, on average, the noisy power minus the noise power. Spectral subtraction~\cite{boll} turns this into a per-bin estimate
+\begin{equation}\label{eq:ss-raw}
+  \widehat{\abs{S}^2}[k,m]=\abs{Y[k,m]}^2-\hat\lambda_d[k].
+\end{equation}
+Write the \emph{a posteriori SNR} of a bin as
+\begin{equation}\label{eq:gamma}
+  \gamma[k,m]=\frac{\abs{Y[k,m]}^2}{\hat\lambda_d[k]} .
+\end{equation}
+Then~\eqref{eq:ss-raw} divided by $\abs{Y}^2$ shows the estimate is a \emph{gain} applied to the noisy bin: $\widehat{\abs{S}^2}=(1-1/\gamma)\abs{Y}^2$.
+
+\subsection{Over-subtraction and the spectral floor}
+
+Because $\abs{Y}^2$ and $\hat\lambda_d$ are random, $\abs{Y}^2-\hat\lambda_d$ is often negative, and a naive implementation leaves random isolated peaks that sound like short tonal ``warbles'' (\emph{musical noise}). Two standard remedies give the implemented rule:
+\begin{itemize}
+  \item an \emph{over-subtraction factor} $\alpha\ge1$ to subtract more than the average noise power;
+  \item a \emph{spectral floor} $\beta\in[0,1)$ so that no bin is attenuated below a fraction $\beta$ of its noisy magnitude.
+\end{itemize}
+
+\begin{definition}[Spectral-subtraction gain]
+\begin{equation}\label{eq:ss-gain}
+  G_{\mathrm{SS}}[k,m]=\max\!\Bigl(\sqrt{\max\bigl(1-\alpha/\gamma[k,m],\,0\bigr)},\ \beta\Bigr),
+\end{equation}
+and the denoised STFT is
+\begin{equation}\label{eq:ss-apply}
+  \hat S[k,m]=G_{\mathrm{SS}}[k,m]\;Y[k,m].
+\end{equation}
+\end{definition}
+
+By construction $\beta\le G_{\mathrm{SS}}\le 1$. Multiplying the complex value $Y$ by a real gain leaves its phase unchanged: the output reuses the \emph{noisy phase}. This is the standard simplification in classical enhancement; its limitations at low SNR are discussed in~\cite{loizou}.
+
+\subsection{Behaviour and parameter effects}
+
+\begin{center}
+\begin{tabular}{@{}lp{3.6cm}p{7cm}@{}}
+\toprule
+Parameter & Increase & Typical trade-off \\
+\midrule
+$\alpha$ & more noise removed & more signal distortion, more ``hollow'' sound \\
+$\beta$  & less musical noise & more residual background noise \\
+$M$ (profile frames) & lower-variance noise estimate & needs longer noise-only segment \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Expected-case check}
+
+If a bin contains \emph{only} noise, then $\E\abs{Y}^2=\lamD$, so $\gamma$ is centred near $1$, below the threshold $\alpha>1$ for most frames, and the gain is mostly the floor $\beta$. If a bin contains strong signal, $\gamma\gg\alpha$ and $G_{\mathrm{SS}}\to1$. These two limits are the synthetic tests used to verify the implementation.

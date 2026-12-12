@@ -1,0 +1,64 @@
+\section{Fourier Analysis of Continuous-Time Signals}
+\label{sec:fourier}
+
+\emph{Code mapping: background for \texttt{dft.py} and \texttt{stft.py}.}
+
+\subsection{The Fourier transform}
+
+\begin{definition}[Fourier transform]
+For $x \in L^1(\R)\cap L^2(\R)$ the Fourier transform is
+\begin{equation}\label{eq:ft}
+  X(f) = \FT\{x\}(f) = \int_{-\infty}^{\infty} x(t)\, e^{-\im 2\pi f t}\,dt,
+\end{equation}
+and the inverse transform recovers
+\begin{equation}\label{eq:ift}
+  x(t) = \int_{-\infty}^{\infty} X(f)\, e^{\im 2\pi f t}\,df .
+\end{equation}
+\end{definition}
+
+Here $t$ is time in seconds and $f$ is frequency in hertz. The value $X(f)$ is a complex number: its modulus $\abs{X(f)}$ is the \emph{amplitude} of the sinusoid at frequency $f$ present in $x$, and its argument $\arg X(f)$ is that sinusoid's \emph{phase}.
+
+\subsection{Basic properties}
+
+For signals $x,h$ with transforms $X,H$:
+
+\begin{itemize}
+  \item \textbf{Linearity:} $\FT\{ax+bh\} = aX + bH$.
+  \item \textbf{Time shift:} $\FT\{x(t-t_0)\}(f) = e^{-\im 2\pi f t_0}X(f)$. A delay changes only the phase, not the amplitude.
+  \item \textbf{Conjugate symmetry (real signals):} if $x(t)\in\R$ then $X(-f)=\conj{X(f)}$. Hence the negative-frequency half carries no extra information, which is why the implementation stores only the one-sided spectrum.
+  \item \textbf{Parseval's identity:}
+  \begin{equation}\label{eq:parseval-ct}
+    \int_{-\infty}^{\infty}\abs{x(t)}^2\,dt = \int_{-\infty}^{\infty}\abs{X(f)}^2\,df .
+  \end{equation}
+  Energy is the same whether measured in time or in frequency; $\abs{X(f)}^2$ is an \emph{energy spectral density}.
+\end{itemize}
+
+\subsection{The convolution theorem}
+
+Filtering a signal by a linear time-invariant system with impulse response $h$ means convolution,
+\begin{equation}\label{eq:conv}
+  (x*h)(t)=\int_{-\infty}^{\infty}x(\tau)\,h(t-\tau)\,d\tau .
+\end{equation}
+
+\begin{theorem}[Convolution theorem]\label{thm:conv}
+If $x,h\in L^1(\R)$ then $\FT\{x*h\}(f)=X(f)\,H(f)$.
+\end{theorem}
+
+\begin{proof}
+By definition and Fubini's theorem (justified because $x,h\in L^1$, so the double integral converges absolutely),
+\begin{align*}
+  \FT\{x*h\}(f)
+  &= \int\!\!\int x(\tau)\,h(t-\tau)\,e^{-\im 2\pi f t}\,d\tau\,dt \\
+  &= \int x(\tau)\left[\int h(t-\tau)\,e^{-\im 2\pi f t}\,dt\right]d\tau .
+\end{align*}
+Substituting $u=t-\tau$ in the inner integral gives $e^{-\im 2\pi f\tau}\int h(u)e^{-\im 2\pi f u}\,du = e^{-\im 2\pi f\tau}H(f)$. Therefore
+\[
+  \FT\{x*h\}(f)=H(f)\int x(\tau)\,e^{-\im 2\pi f\tau}\,d\tau = H(f)X(f). \qedhere
+\]
+\end{proof}
+
+\begin{remark}[Why frequency-domain denoising works]
+Theorem~\ref{thm:conv} turns filtering into pointwise multiplication: to apply a filter we multiply the spectrum by a gain $G(f)$. If the wanted signal and the noise occupy (at least partly) different frequency regions, choosing $G(f)\approx 1$ where the signal dominates and $G(f)\approx 0$ where noise dominates suppresses the noise. The rest of this report is about choosing $G$ well when the signal and noise change over time.
+\end{remark}
+
+The dual statement also holds: \emph{multiplication in time corresponds to convolution in frequency}. It explains spectral leakage when we multiply a signal by a window (Section~\ref{sec:stft}).

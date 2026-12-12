@@ -1,0 +1,78 @@
+\section{The Wiener Filter}
+\label{sec:wiener}
+
+\emph{Code mapping: \texttt{filters/wiener.py}.}
+
+Spectral subtraction is a plausible heuristic. The Wiener filter instead derives the gain as the solution of an optimisation problem.
+
+\subsection{Derivation}
+
+For a fixed bin, seek a real gain $H$ minimising the mean-squared error
+\begin{equation}\label{eq:mse}
+  J(H)=\E\abs{S-HY}^2 .
+\end{equation}
+Expanding for real $H$,
+\[
+  J(H)=\lamS-2H\,\mathrm{Re}\,\E[S\conj{Y}]+H^2\,\E\abs{Y}^2 .
+\]
+Setting $\partial J/\partial H=0$ gives the \emph{orthogonality principle} solution
+\begin{equation}\label{eq:wiener-gen}
+  H^\star=\frac{\mathrm{Re}\,\E[S\conj{Y}]}{\E\abs{Y}^2}.
+\end{equation}
+Under (A1), $\E[S\conj{Y}]=\E\abs{S}^2+\E[S\conj{D}]=\lamS$ and $\E\abs{Y}^2=\lamS+\lamD$ by~\eqref{eq:power-add}, so
+\begin{equation}\label{eq:wiener}
+  H^\star=\frac{\lamS}{\lamS+\lamD}=\frac{\xi}{1+\xi},\qquad \xi=\frac{\lamS}{\lamD},
+\end{equation}
+where $\xi$ is the \emph{a priori SNR} of the bin. The gain is automatically in $[0,1)$.
+
+\begin{proposition}[Minimum error]\label{prop:mmse}
+The minimum of~\eqref{eq:mse} is
+\[
+  J(H^\star)=\frac{\lamS\,\lamD}{\lamS+\lamD}.
+\]
+\end{proposition}
+
+\begin{proof}
+At the optimum, $J(H^\star)=\lamS-\dfrac{\lamS^2}{\lamS+\lamD}=\dfrac{\lamS\lamD}{\lamS+\lamD}$. \qedhere
+\end{proof}
+
+Note the behaviour: if $\lamD\to0$ the error vanishes and $H^\star\to1$; if $\lamD\gg\lamS$, then $H^\star\approx\lamS/\lamD\to0$.
+
+\subsection{The practical problem: \texorpdfstring{$\xi$}{xi} is unknown}
+
+The Wiener gain needs $\lamS$, the very quantity we want. Two estimates of $\xi$ are used.
+
+\paragraph{Maximum-likelihood style estimate.} From~\eqref{eq:power-add}, $\lamS\approx\abs{Y}^2-\hat\lambda_d$, so
+\begin{equation}\label{eq:xi-ml}
+  \hat\xi_{\mathrm{ML}}[k,m]=\max\bigl(\gamma[k,m]-1,\;0\bigr).
+\end{equation}
+
+\paragraph{Decision-directed estimate~\cite{ephraim}.} Smooth over time using the previous frame's \emph{denoised} output:
+\begin{equation}\label{eq:dd}
+  \hat\xi[k,m]=a\,\frac{\abs{\hat S[k,m-1]}^2}{\hat\lambda_d[k]}+(1-a)\,\hat\xi_{\mathrm{ML}}[k,m],
+  \qquad a\approx0.98,
+\end{equation}
+followed by a floor $\hat\xi\ge\xi_{\min}$ (e.g.\ $10^{-3}$) to avoid zero gain. Heavy weighting of the previous frame ($a$ close to $1$) makes the gain evolve smoothly, which sharply reduces musical noise. The cost is a slight lag at speech onsets.
+
+\subsection{The resulting gain}
+
+\begin{equation}\label{eq:wiener-apply}
+  G_{\mathrm{W}}[k,m]=\frac{\hat\xi[k,m]}{1+\hat\xi[k,m]},\qquad
+  \hat S[k,m]=G_{\mathrm{W}}[k,m]\;Y[k,m].
+\end{equation}
+The recursion~\eqref{eq:dd} makes the filter \emph{stateful across frames}: frames must be processed in time order, with $\hat S[\cdot,0]$ initialised from the ML estimate.
+
+\subsection{Relation to spectral subtraction}
+
+\begin{proposition}[Wiener vs.\ spectral subtraction]\label{prop:relation}
+If the ML estimate~\eqref{eq:xi-ml} is used (for $\gamma\ge1$) then
+\[
+  G_{\mathrm{W}}=1-\frac1\gamma=\bigl(G_{\mathrm{SS}}\bigr)^2\Big|_{\alpha=1,\,\beta=0}.
+\]
+\end{proposition}
+
+\begin{proof}
+With $\hat\xi=\gamma-1$, $G_{\mathrm{W}}=(\gamma-1)/\gamma=1-1/\gamma$. Setting $\alpha=1$, $\beta=0$ in~\eqref{eq:ss-gain} gives $G_{\mathrm{SS}}=\sqrt{1-1/\gamma}$, whose square is the same expression. \qedhere
+\end{proof}
+
+So the Wiener filter with the simplest SNR estimate attenuates \emph{more} than power spectral subtraction (the square of a number in $[0,1]$ is smaller). The decision-directed estimator is what separates the two in practice, and comparing them is a planned experiment.
