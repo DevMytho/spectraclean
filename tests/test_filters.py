@@ -100,3 +100,32 @@ def test_invalid_parameters_raise() -> None:
 def test_empty_input_raises() -> None:
     with pytest.raises(ValueError, match="empty"):
         Wiener()(np.array([]), 16000)
+
+
+def test_hands_off_estimate_improves_snr_without_profile() -> None:
+    """Defaults: no noise profile, so minimum statistics must find the pauses."""
+    sample_rate = 16000
+    t = np.arange(sample_rate * 4) / sample_rate
+    clean = 0.3 * np.sin(2 * np.pi * 500.0 * t) * ((t % 1.0) < 0.6)
+    noisy, _ = add_noise(clean, 5.0, seed=3)
+    out = denoise(noisy, sample_rate, "wiener")
+    assert snr_db(clean, out) > snr_db(clean, noisy)
+
+
+def test_profile_mode_ignores_minimum_statistics() -> None:
+    sample_rate = 16000
+    t = np.arange(sample_rate) / sample_rate
+    clean = 0.3 * np.sin(2 * np.pi * 700.0 * t)
+    noisy, noise = add_noise(clean, 5.0, seed=4)
+    denoiser = Wiener(noise_estimation="profile")
+    psd = denoiser.noise_psd(noisy, noise[: sample_rate // 2], sample_rate)
+    direct = denoiser.noise_psd(noisy, None, sample_rate)
+    assert psd.shape == direct.shape
+    assert np.all(psd > 0.0)
+
+
+def test_invalid_noise_estimation_raises() -> None:
+    with pytest.raises(ValueError, match="noise_estimation"):
+        Wiener(noise_estimation="magic")
+    with pytest.raises(ValueError, match="noise_estimation"):
+        SpectralSubtraction(noise_estimation="magic")

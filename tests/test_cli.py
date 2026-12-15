@@ -88,6 +88,64 @@ def test_missing_input_exits_with_io_error(tmp_path: Path) -> None:
     assert "error:" in result.stderr
 
 
+def test_denoise_without_a_profile_runs(clean_wav: Path, tmp_path: Path) -> None:
+    result = run_cli(
+        "denoise",
+        str(clean_wav),
+        "-o",
+        str(tmp_path / "out.wav"),
+        "--method",
+        "wiener",
+        "--block-seconds",
+        "0",
+    )
+    assert result.returncode == 0, result.stderr
+    assert "noise estimated from the signal" in result.stderr
+
+
+def test_resample_and_normalize(clean_wav: Path, tmp_path: Path) -> None:
+    from spectraclean.io import load_audio
+
+    output = tmp_path / "resampled.wav"
+    result = run_cli("denoise", str(clean_wav), "-o", str(output), "--sr", "8000", "--normalize")
+    assert result.returncode == 0, result.stderr
+    audio = load_audio(output)
+    assert audio.sample_rate == 8000
+    assert audio.samples.size == pytest.approx(8000, abs=2)
+    assert float(np.max(np.abs(audio.samples))) <= 1.0
+
+
+def test_batch_denoises_a_directory(clean_wav: Path, tmp_path: Path) -> None:
+    source = tmp_path / "input"
+    source.mkdir()
+    for name in ("one.wav", "two.wav"):
+        (source / name).write_bytes(clean_wav.read_bytes())
+    output = tmp_path / "output"
+
+    result = run_cli("batch", str(source), "-o", str(output), "--pattern", "*.wav")
+    assert result.returncode == 0, result.stderr
+    assert sorted(path.name for path in output.iterdir()) == ["one.wav", "two.wav"]
+
+
+def test_eval_accepts_different_lengths(clean_wav: Path, tmp_path: Path) -> None:
+    short = tmp_path / "short.wav"
+    save_audio(short, np.zeros(8000), 16000)
+
+    result = run_cli(
+        "eval",
+        "--clean",
+        str(clean_wav),
+        "--noisy",
+        str(short),
+        "--denoised",
+        str(short),
+        "--json",
+    )
+    assert result.returncode == 0, result.stderr
+    assert "lengths differ" in result.stderr
+    assert json.loads(result.stdout)["snr_improvement_db"] == 0.0
+
+
 def test_bad_time_range_is_reported(clean_wav: Path, tmp_path: Path) -> None:
     result = run_cli(
         "denoise",

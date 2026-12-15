@@ -9,11 +9,11 @@ from __future__ import annotations
 
 from spectraclean.filters import Bandpass, SpectralSubtraction, Wiener
 from spectraclean.metrics import lsd, si_sdr_db, snr_db, snr_improvement_db
-from spectraclean.noise import add_noise, estimate_noise_psd
+from spectraclean.noise import add_noise, estimate_noise_psd, estimate_noise_psd_min_stats
 from spectraclean.pipeline import denoise, gain_mask
 from spectraclean.stft import cola_denominator, istft, stft
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "__version__",
@@ -24,6 +24,7 @@ __all__ = [
     "cola_denominator",
     "denoise",
     "estimate_noise_psd",
+    "estimate_noise_psd_min_stats",
     "gain_mask",
     "istft",
     "lsd",

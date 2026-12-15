@@ -23,6 +23,9 @@ class Bandpass(STFTDenoiser):
         high_hz: upper edge in hertz; use ``sample_rate / 2`` for a high-pass.
         n_fft: frame length in samples.
         hop: frame advance in samples.
+        window: analysis/synthesis window name.
+        noise_estimation: accepted for a uniform pipeline API; the band-pass
+            gain does not use a noise estimate.
     """
 
     def __init__(
@@ -32,8 +35,9 @@ class Bandpass(STFTDenoiser):
         n_fft: int = config.N_FFT,
         hop: int = config.HOP,
         window: str = config.WINDOW,
+        noise_estimation: str = "auto",
     ) -> None:
-        super().__init__(n_fft=n_fft, hop=hop, window=window)
+        super().__init__(n_fft=n_fft, hop=hop, window=window, noise_estimation=noise_estimation)
         if low_hz < 0 or high_hz < 0:
             raise ValueError("band edges must be non-negative")
         if low_hz >= high_hz:

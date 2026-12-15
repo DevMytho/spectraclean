@@ -45,17 +45,18 @@ flowchart LR
 | Module | Responsibility | Depends on |
 |---|---|---|
 | `config.py` | Default constants with provenance comments | none |
-| `io.py` | `Audio` dataclass; WAV read/write; mono/float64 normalisation; optional resample | `numpy`, `soundfile` or stdlib `wave` |
+| `io.py` | `Audio` dataclass; WAV/MP3/FLAC/OGG/M4A read, WAV write; block reader and writer; polyphase resample | `numpy`, stdlib `wave`, optional `scipy`/`soundfile`, `ffmpeg` |
 | `dft.py` | Naive DFT, iterative radix-2 FFT/iFFT, `rfft`-style helper | `numpy` (arrays only) |
-| `stft.py` | Window functions, `stft`, `istft`, WOLA denominator, COLA check | `dft` |
-| `noise.py` | White/pink noise, `add_noise` to target SNR, `estimate_noise_psd` | `numpy` |
+| `stft.py` | Window functions, `stft`, `istft`, WOLA denominator, COLA check | `dft`, `numpy.fft` (default backend) |
+| `noise.py` | White/pink noise, `add_noise` to target SNR, `estimate_noise_psd`, `estimate_noise_psd_min_stats` | `stft` |
 | `filters/base.py` | `Denoiser` protocol; shared analysis → gain → synthesis template | `stft`, `noise` |
 | `filters/freq_filters.py` | Band-pass / low-pass / high-pass gain masks | `filters.base` |
 | `filters/spectral_subtraction.py` | Over-subtraction gain with floor | `filters.base` |
 | `filters/wiener.py` | Wiener gain, decision-directed a priori SNR | `filters.base` |
 | `metrics.py` | SNR, ΔSNR, SI-SDR, LSD | `stft` |
 | `pipeline.py` | `denoise(noisy, sr, method, **params)` facade | all of the above |
-| `cli.py` | Argument parsing, I/O, calls `pipeline` / `metrics` | `pipeline`, `io` |
+| `stream.py` | Block-wise denoising with a crossfade, `denoise_file` | `pipeline`, `io` |
+| `cli.py` | Argument parsing, I/O, calls `pipeline` / `stream` / `metrics` | `pipeline`, `stream`, `io` |
 | `app/streamlit_app.py` | UI only | `pipeline`, `metrics`, `io` |
 
 **Dependency rule:** arrows point downward only. `dft` knows nothing about audio; `filters` know nothing about files; `cli` and `app` are the only modules that touch the file system or the UI.
@@ -100,7 +101,7 @@ spectraclean/
 ├── docs/maths/               # main.tex, notation.tex, sections/*.tex
 ├── src/spectraclean/
 │   ├── __init__.py
-│   ├── config.py  io.py  dft.py  stft.py  noise.py  metrics.py  pipeline.py  cli.py
+│   ├── config.py  io.py  dft.py  stft.py  noise.py  metrics.py  pipeline.py  stream.py  cli.py
 │   └── filters/
 │       ├── __init__.py  base.py  freq_filters.py
 │       ├── spectral_subtraction.py  wiener.py
@@ -125,27 +126,27 @@ spectraclean/
 | Noise | Achieved SNR within 1e-9 dB of requested; same seed gives identical output |
 | Filters | Gain bounds; known-tone and known-noise synthetic cases; idempotence on clean input (gain ≈ 1 where noise ≈ 0) |
 | Metrics | `snr_db(x, x) = inf`; SI-SDR scale invariance; sign and monotonicity checks |
-| CLI | Smoke tests via `subprocess` / `typer.testing`/`click.testing` on synthetic WAVs |
-| Benchmark | Not in CI (slow); run manually before releases |
+| CLI | Smoke tests via `subprocess` on synthetic WAVs: denoise, batch, eval, streamed output |
+| Benchmark | `--quick` smoke test in CI; the full run is done before releases |
 
 Oracles (`numpy.fft`, `scipy.signal`) are test-only dependencies.
 
 ## 7. Dependencies
 
-- **Runtime (core):** `numpy`
-- **Runtime (I/O + CLI):** `soundfile` (or stdlib `wave`), `click` or `typer`
+- **Runtime (core):** `numpy` (stdlib `argparse` and `wave` for CLI and WAV)
+- **Optional runtime:** `scipy` (polyphase resampling), `soundfile` (float WAV), `ffmpeg` binary (MP3 and other compressed input)
 - **Demo extra:** `streamlit`, `matplotlib`
-- **Dev:** `pytest`, `scipy` (oracle), `ruff`, `mypy`, `hypothesis` (optional)
+- **Dev:** `pytest`, `scipy` (oracle), `ruff`, `mypy`
 - **Optional metrics:** `pesq`, `pystoi`
 
 Install extras with `pip install -e ".[dev,app]"`.
 
 ## 8. Performance notes
 
-- Target: denoise 30 s of 16 kHz audio in under 5 s with the NumPy backend.
-- The pure-Python radix-2 FFT is for learning and tests; `stft` offers `backend="numpy"` (documented, off by default in tests of the from-scratch path) for speed.
-- Vectorise across frames: FFT along the frame axis in one call instead of looping per frame.
-- Memory: a 30 s clip at `n_fft=512, hop=128` is about 3.8k frames × 257 bins of `complex128` (roughly 16 MB).
+- Target: denoise 30 s of 16 kHz audio in under 5 s with the NumPy backend. Met: STFT + iSTFT of 20 s takes 0.035 s with `backend="numpy"` against 0.250 s with the from-scratch FFT.
+- `stft` defaults to `backend="numpy"`; the pure-Python radix-2 FFT stays available and is what the tests exercise.
+- Windows and the WOLA denominator are cached; the weighted overlap-add uses `numpy.bincount` instead of a Python loop over frames.
+- Memory: a 30 s clip at `n_fft=512, hop=128` is about 3.8k frames × 257 bins of `complex128` (roughly 16 MB); longer files are processed in blocks by `stream.py`.
 
 ## 9. CI/CD
 
@@ -156,7 +157,8 @@ GitHub Actions on push and PR:
 3. `ruff check .` and `ruff format --check .`
 4. `mypy --strict src`
 5. `pytest -q -m "not slow"`
-6. (Optional job) `latexmk -pdf docs/maths/main.tex`, uploading the PDF as an artifact
+6. `python scripts/run_benchmark.py --quick`, a benchmark smoke test
+7. `latexmk -pdf docs/maths/main.tex`, uploading the PDF as an artifact; this job is required, so a broken report fails CI
 
 ## 10. Decisions log
 

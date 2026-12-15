@@ -40,5 +40,17 @@ SAMPLE_RATE = 16000
 #: starts with noise only (assumption A3 in docs/maths/sections/04_noise_model.tex).
 NOISE_PROFILE_SECONDS = 0.5
 
+#: Time smoothing factor for the minimum-statistics noise estimate
+#: (docs/maths/sections/04_noise_model.tex, Eq. 4.7).
+NOISE_SMOOTHING = 0.85
+
+#: Quantile of the smoothed power that stands in for the noise floor
+#: (Eq. 4.8). Low enough to fall inside short speech pauses, high enough to
+#: average over a few frames.
+NOISE_QUIET_PERCENTILE = 5.0
+
+#: Bias compensation for a low quantile of periodogram values (Eq. 4.10).
+NOISE_MIN_BIAS = 1.9
+
 #: Small constant that keeps divisions and logarithms finite.
 EPS = 1e-12

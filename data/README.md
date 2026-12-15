@@ -3,9 +3,22 @@
 Audio datasets are **not** committed to this repository. Put local copies in
 this directory; everything here is git-ignored except this README.
 
-The benchmark in `scripts/run_benchmark.py` needs no datasets: it uses
-synthetic signals. Recorded material is optional, for listening tests and for
-the optional experiment with real noise.
+The benchmark in `scripts/run_benchmark.py` needs no datasets: without audio it
+uses synthetic syllable-like bursts. If you put clean clips here, the script
+automatically uses them instead (any `.wav`, `.flac`, `.ogg`, `.mp3` or `.m4a`
+file under `data/`, at least half of `--seconds` long).
+
+Example:
+
+```bash
+mkdir -p data/speech
+cp ~/LibriSpeech/dev-clean/*/*.flac data/speech/
+python scripts/run_benchmark.py
+```
+
+The script resamples every clip to 16 kHz, keeps the first `--seconds` (2.5 s by
+default) and scales the peak to 0.4. Clean speech is the honest test: synthetic
+tones flatter frequency-domain denoisers.
 
 ## Suggested sources
 

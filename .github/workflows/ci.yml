@@ -29,10 +29,11 @@ jobs:
         run: mypy --strict src
       - name: Tests
         run: pytest -q -m "not slow"
+      - name: Benchmark smoke test
+        run: python scripts/run_benchmark.py --quick --out /tmp/results
 
   maths-report:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - name: Build the LaTeX report

@@ -5,12 +5,16 @@ analysis transform, Eq. (3.2) for the periodic Hann window, and Eq. (3.4) for
 the weighted-overlap-add synthesis (WOLA). Perfect reconstruction is
 Proposition 3.1.
 
-The transform is computed with the project's own FFT (``dft.py``). A
-``backend="numpy"`` switch is available for speed, as allowed by AGENT.md
-rule 2; the default is the from-scratch path.
+The transform is computed by default with ``numpy.fft`` (``backend="numpy"``),
+as allowed by AGENT.md rule 2 once Stage 1 passed. ``backend="scratch"`` uses
+the project's own FFT in ``dft.py`` and is what the tests use to check the
+algorithm itself. Windows and the synthesis denominator are cached, and the
+weighted overlap-add is vectorised with ``numpy.bincount``.
 """
 
 from __future__ import annotations
+
+from functools import lru_cache
 
 import numpy as np
 import numpy.typing as npt
@@ -41,17 +45,26 @@ def rectangular(n: int) -> RealArray:
 _WINDOWS = {"hann": hann, "rect": rectangular, "rectangular": rectangular}
 
 
+@lru_cache(maxsize=64)
+def _window(name: str, n: int) -> RealArray:
+    """Cached window; the array is read-only so callers cannot corrupt it."""
+    window = _WINDOWS[name](n)
+    window.flags.writeable = False
+    return window
+
+
 def get_window(name: WindowName, n: int) -> RealArray:
     """Return the window called ``name`` of length ``n``.
+
+    The same array is returned on later calls, so treat it as read-only.
 
     Raises:
         ValueError: for an unknown window name.
     """
-    try:
-        factory = _WINDOWS[name.lower()]
-    except KeyError as exc:
-        raise ValueError(f"unknown window {name!r}; choose from {sorted(_WINDOWS)}") from exc
-    return factory(n)
+    key = name.lower()
+    if key not in _WINDOWS:
+        raise ValueError(f"unknown window {name!r}; choose from {sorted(_WINDOWS)}")
+    return _window(key, n)
 
 
 def _validate(n_fft: int, hop: int) -> None:
@@ -79,7 +92,7 @@ def stft(
     hop: int = config.HOP,
     window: WindowName = config.WINDOW,
     *,
-    backend: str = "scratch",
+    backend: str = "numpy",
 ) -> ComplexArray:
     """Short-time Fourier transform, Eq. (3.1).
 
@@ -88,8 +101,8 @@ def stft(
         n_fft: frame length in samples.
         hop: frame advance in samples.
         window: window name (``"hann"`` by default).
-        backend: ``"scratch"`` uses the project FFT; ``"numpy"`` uses
-            ``numpy.fft.rfft`` for speed.
+        backend: ``"numpy"`` (default) uses ``numpy.fft.rfft`` for speed;
+            ``"scratch"`` uses the project's own FFT.
 
     Returns:
         One-sided complex spectrum, shape ``(n_fft // 2 + 1, n_frames)``,
@@ -123,15 +136,15 @@ def stft(
     return np.ascontiguousarray(spectra.T)
 
 
-def _synthesis_denominator(n_frames: int, n_fft: int, hop: int, window: RealArray) -> RealArray:
-    """``sum_m w^2[n - mH]``, the denominator of Eq. (3.4)."""
+@lru_cache(maxsize=8)
+def _synthesis_denominator(n_frames: int, n_fft: int, hop: int, window: WindowName) -> RealArray:
+    """``sum_m w^2[n - mH]``, the denominator of Eq. (3.4).
+
+    Cached per geometry so streaming block after block does not recompute it.
+    """
+    w_sq = get_window(window, n_fft) ** 2
     length = (n_frames - 1) * hop + n_fft
-    denominator = np.zeros(length, dtype=np.float64)
-    w_sq = window * window
-    for m in range(n_frames):
-        start = m * hop
-        denominator[start : start + n_fft] += w_sq
-    return denominator
+    return _overlap_add(np.tile(w_sq, (n_frames, 1)), hop, length)
 
 
 def istft(
@@ -141,7 +154,7 @@ def istft(
     window: WindowName = config.WINDOW,
     *,
     length: int | None = None,
-    backend: str = "scratch",
+    backend: str = "numpy",
 ) -> RealArray:
     """Inverse STFT by weighted overlap-add, Eq. (3.4).
 
@@ -173,11 +186,8 @@ def istft(
     w = get_window(window, n_fft)
 
     padded_length = (n_frames - 1) * hop + n_fft
-    accumulator = np.zeros(padded_length, dtype=np.float64)
-    for m in range(n_frames):
-        start = m * hop
-        accumulator[start : start + n_fft] += w * frames[m]
-    denominator = _synthesis_denominator(n_frames, n_fft, hop, w)
+    accumulator = _overlap_add(frames * w[None, :], hop, padded_length)
+    denominator = _synthesis_denominator(n_frames, n_fft, hop, window)
     output = np.zeros_like(accumulator)
     np.divide(accumulator, denominator, out=output, where=denominator > 1e-12)
 
@@ -190,6 +200,29 @@ def istft(
     if interior.size < length:
         return np.pad(interior, (0, length - interior.size), mode="constant")
     return interior[:length]
+
+
+#: Upper bound on the number of index entries used by one ``bincount`` call.
+_OVERLAP_ADD_MAX_ENTRIES = 2_000_000
+
+
+def _overlap_add(frames: RealArray, hop: int, length: int) -> RealArray:
+    """Sum frames placed every ``hop`` samples into one signal, Eq. (3.4).
+
+    Uses ``numpy.bincount`` with precomputed indices, so the addition runs in
+    C rather than in a Python loop over frames. Frames are handled in groups
+    to keep peak memory bounded on long signals.
+    """
+    n_frames, n_fft = frames.shape
+    offsets = np.arange(n_fft, dtype=np.intp)
+    group = max(1, _OVERLAP_ADD_MAX_ENTRIES // n_fft)
+    accumulator = np.zeros(length, dtype=np.float64)
+    for first in range(0, n_frames, group):
+        block = frames[first : first + group]
+        starts = (np.arange(block.shape[0], dtype=np.intp) + first) * hop
+        indices = (starts[:, None] + offsets[None, :]).ravel()
+        accumulator += np.bincount(indices, weights=block.ravel(), minlength=length)
+    return accumulator
 
 
 def cola_denominator(

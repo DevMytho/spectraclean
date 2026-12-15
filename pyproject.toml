@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spectraclean"
-version = "0.1.0"
+version = "0.2.0"
 description = "Fourier-domain audio denoising, built from the maths up."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -19,7 +19,7 @@ classifiers = [
 dependencies = ["numpy>=1.24"]
 
 [project.optional-dependencies]
-app = ["streamlit>=1.30", "matplotlib>=3.7"]
+app = ["streamlit>=1.30", "matplotlib>=3.7", "scipy>=1.10"]
 dev = ["pytest>=7.4", "scipy>=1.10", "ruff>=0.4", "mypy>=1.8"]
 
 [project.scripts]

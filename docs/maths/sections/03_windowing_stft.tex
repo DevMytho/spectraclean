@@ -59,3 +59,18 @@ which is $x[n]$ times the denominator of~\eqref{eq:wola}. \qedhere
 \begin{remark}[Hann at 75\% overlap]
 For the periodic Hann window with $H=N/4$, writing $\theta=\pi n/N$ gives $w^2[n]=\sin^4\theta$, and $\sin^4\theta=\tfrac18(3-4\cos2\theta+\cos4\theta)$. Summing over the four shifts $\theta+r\pi/4$, $r=0,\dots,3$, the cosine terms cancel, leaving $\sum_m w^2[n-mH]=3/2$ for all $n$ away from the signal edges. The denominator in~\eqref{eq:wola} is therefore constant, which is the property tested by the code's COLA check. Dividing by the denominator explicitly (rather than assuming a constant) makes reconstruction correct at the edges and for any admissible $(w,H)$.
 \end{remark}
+
+\begin{remark}[Block processing of long recordings]
+A long recording need not be analysed at once. Split it into blocks of length
+$L$ with a hop $L-F$ and weight block $r$ by the trapezoid
+\[
+  \beta_r[n]=\min\Bigl(1,\ \frac{n+1}{F}\ (r>0),\ \frac{L-n}{F}\ (r<R)\Bigr),
+\]
+where the first condition is dropped for the first block and the second for the
+last. In the overlap region the two weights sum to one,
+$\beta_r[n]+\beta_{r+1}[n-(L-F)]=1$, so the windowed sum reproduces the signal
+exactly when the blocks are undenoised. Denoising changes each block slightly,
+and the crossfade turns that step into a smooth transition; $F=0.5$\,s is used in
+the code. The price is that the gain near a join comes from two independent
+estimates.
+\end{remark}

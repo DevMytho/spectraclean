@@ -15,9 +15,24 @@ With $L$ coefficients and noise standard deviation $\sigma$, the universal thres
 \end{equation}
 where $\sigma$ is commonly estimated from the finest-scale coefficients by the median absolute deviation, $\hat\sigma=\mathrm{median}(\abs{c})/0.6745$. Comparing this against the Fourier-domain methods shows when time-localised bases beat frequency-localised ones.
 
-\subsection{Minimum-statistics noise tracking}
+\subsection{Time-varying noise tracking}
 
-Assumption (A3) (a noise-only segment is available) fails for many real recordings. Minimum-statistics methods track $\hat\lambda_d[k,m]$ over time by following the minimum of a smoothed periodogram over a sliding window, with a bias correction. Implementing one would let the pipeline run without a noise profile, and the comparison with the oracle-profile results would quantify the cost of removing (A3).
+The shipped minimum-statistics estimator~\eqref{eq:minstat-quantile} returns one
+vector $\hat\lambda_d[k]$ for the whole recording. Martin's original
+method~\cite{martin} updates the estimate frame by frame, following the minimum
+of the smoothed periodogram over a sliding window and scaling it by a
+time-dependent bias. That handles slowly changing noise (traffic, wind) and
+would turn the gain into $G[k,m]$ with a different noise value per frame. The
+cost is a more involved bias table and a gain rule that must use the current
+and previous frames consistently.
+
+\subsection{Multi-channel input}
+
+Everything here is single-channel. For a stereo or array recording, the noise
+can be estimated from the coherence between channels, and a beamformer can run
+before the single-channel gain. The library would need a multi-channel
+\texttt{Audio} container and a new denoiser implementation; the gain-rule
+interface does not change.
 
 \subsection{Learned denoisers}
 

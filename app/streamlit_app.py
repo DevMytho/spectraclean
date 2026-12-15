@@ -81,7 +81,10 @@ def main() -> None:
 
     with st.sidebar:
         st.header("Input")
-        upload = st.file_uploader("Upload a WAV file (mono or stereo)", type=["wav"])
+        upload = st.file_uploader(
+            "Upload an audio file (WAV, MP3, FLAC, OGG or M4A)",
+            type=["wav", "mp3", "flac", "ogg", "m4a"],
+        )
         use_sample = st.checkbox("Use the built-in two-tone sample", value=upload is None)
         st.header("Noise")
         add_synthetic = st.checkbox("Add synthetic noise", value=use_sample)
@@ -97,11 +100,23 @@ def main() -> None:
         alpha = st.slider("Over-subtraction α", 1.0, 4.0, config.ALPHA, 0.1)
         beta = st.slider("Spectral floor β", 0.0, 0.2, config.BETA, 0.005)
         a = st.slider("Decision-directed a", 0.5, 0.995, config.A, 0.005)
-        st.header("Noise profile")
+        st.header("Noise estimate")
+        noise_estimation = st.selectbox(
+            "How to estimate the noise",
+            ["auto", "profile", "minimum"],
+            help=(
+                "auto: use the profile below when it is enabled, else minimum statistics. "
+                "minimum needs pauses in the audio; it fails on continuous tones."
+            ),
+        )
+        use_profile = st.checkbox("Use the first N seconds as a noise profile", value=True)
         profile_seconds = st.slider("Use the first N seconds", 0.2, 2.0, 0.5, 0.1)
+        if use_profile and noise_estimation == "minimum":
+            st.caption("The profile is ignored because the estimator is set to minimum.")
 
     if upload is not None:
-        temporary = Path("/tmp/spectraclean_input.wav")
+        suffix = Path(upload.name).suffix.lower() or ".wav"
+        temporary = Path("/tmp") / f"spectraclean_input{suffix}"
         temporary.write_bytes(upload.getvalue())
         audio = load_audio(temporary)
         original_name = upload.name
@@ -109,7 +124,7 @@ def main() -> None:
         audio = Audio(samples=_synthetic_tone(), sample_rate=16000)
         original_name = "synthetic two-tone sample"
     else:
-        st.info("Upload a WAV file or enable the built-in sample.")
+        st.info("Upload an audio file or enable the built-in sample.")
         return
 
     st.caption(f"{original_name} · {audio.duration:.2f} s · {audio.sample_rate} Hz")
@@ -123,9 +138,16 @@ def main() -> None:
         reference = None
 
     profile_samples = max(1, int(profile_seconds * audio.sample_rate))
-    noise_profile = noisy[:profile_samples]
+    noise_profile = noisy[:profile_samples] if use_profile else None
 
-    params = {"n_fft": n_fft, "hop": hop, "alpha": alpha, "beta": beta, "a": a}
+    params = {
+        "n_fft": n_fft,
+        "hop": hop,
+        "alpha": alpha,
+        "beta": beta,
+        "a": a,
+        "noise_estimation": noise_estimation,
+    }
     with st.spinner("Denoising…"):
         denoised = denoise(noisy, audio.sample_rate, method, noise_profile=noise_profile, **params)
         mask = gain_mask(noisy, audio.sample_rate, method, noise_profile=noise_profile, **params)

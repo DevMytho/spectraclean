@@ -25,6 +25,8 @@ class SpectralSubtraction(STFTDenoiser):
         beta: spectral floor in ``[0, 1)``; larger leaves more background
             noise but less musical noise.
         window: analysis/synthesis window name.
+        noise_estimation: ``"auto"`` (default), ``"profile"`` or
+            ``"minimum"``; see :class:`~spectraclean.filters.base.STFTDenoiser`.
     """
 
     def __init__(
@@ -34,8 +36,9 @@ class SpectralSubtraction(STFTDenoiser):
         alpha: float = config.ALPHA,
         beta: float = config.BETA,
         window: str = config.WINDOW,
+        noise_estimation: str = "auto",
     ) -> None:
-        super().__init__(n_fft=n_fft, hop=hop, window=window)
+        super().__init__(n_fft=n_fft, hop=hop, window=window, noise_estimation=noise_estimation)
         if alpha < 1.0:
             raise ValueError(f"alpha must be at least 1, got {alpha}")
         if not 0.0 <= beta < 1.0:

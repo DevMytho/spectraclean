@@ -27,6 +27,8 @@ class Wiener(STFTDenoiser):
             smooth gain and less musical noise, at the cost of lag at onsets.
         xi_min: floor on the a priori SNR.
         window: analysis/synthesis window name.
+        noise_estimation: ``"auto"`` (default), ``"profile"`` or
+            ``"minimum"``; see :class:`~spectraclean.filters.base.STFTDenoiser`.
     """
 
     def __init__(
@@ -36,8 +38,9 @@ class Wiener(STFTDenoiser):
         a: float = config.A,
         xi_min: float = config.XI_MIN,
         window: str = config.WINDOW,
+        noise_estimation: str = "auto",
     ) -> None:
-        super().__init__(n_fft=n_fft, hop=hop, window=window)
+        super().__init__(n_fft=n_fft, hop=hop, window=window, noise_estimation=noise_estimation)
         if not 0.0 <= a < 1.0:
             raise ValueError(f"a must lie in [0, 1), got {a}")
         if xi_min <= 0.0:

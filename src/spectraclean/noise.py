@@ -1,8 +1,9 @@
 """Additive noise: generation, target-SNR scaling and PSD estimation.
 
 References: ``docs/maths/sections/04_noise_model.tex``, Eq. (4.1) for the
-additive model, Eq. (4.4) for the target-SNR scaling, and Eq. (4.6) for the
-noise power spectral density estimate.
+additive model, Eq. (4.4) for the target-SNR scaling, Eq. (4.6) for the
+noise power spectral density from a noise-only profile, and Eqs. (4.7)-(4.10)
+for the minimum-statistics estimate that needs no noise-only region.
 
 All randomness goes through a ``numpy.random.Generator`` built from an
 explicit seed (AGENT.md rule 4).
@@ -121,6 +122,63 @@ def add_noise(
     gain = np.sqrt(signal_power / (noise_power * 10.0 ** (snr_db / 10.0)))
     scaled = raw * gain
     return signal + scaled, scaled
+
+
+def smoothed_power(
+    noisy: npt.ArrayLike,
+    n_fft: int = config.N_FFT,
+    hop: int = config.HOP,
+    window: str = config.WINDOW,
+    *,
+    smoothing: float = config.NOISE_SMOOTHING,
+) -> RealArray:
+    """Time-frequency smoothed periodogram, Eq. (4.7).
+
+    ``P[k, m] = smoothing * P[k, m-1] + (1 - smoothing) * |Y[k, m]|^2``, with
+    the first frame taken as is. Smoothing trades variance for lag.
+    """
+    if not 0.0 <= smoothing < 1.0:
+        raise ValueError(f"smoothing must lie in [0, 1), got {smoothing}")
+    power = np.abs(stft(noisy, n_fft, hop, window)) ** 2
+    smoothed = np.empty_like(power)
+    smoothed[:, 0] = power[:, 0]
+    for m in range(1, power.shape[1]):
+        smoothed[:, m] = smoothing * smoothed[:, m - 1] + (1.0 - smoothing) * power[:, m]
+    return smoothed
+
+
+def estimate_noise_psd_min_stats(
+    noisy: npt.ArrayLike,
+    n_fft: int = config.N_FFT,
+    hop: int = config.HOP,
+    window: str = config.WINDOW,
+    *,
+    sample_rate: int = config.SAMPLE_RATE,
+    bias: float = config.NOISE_MIN_BIAS,
+    smoothing: float = config.NOISE_SMOOTHING,
+    quiet_percentile: float = config.NOISE_QUIET_PERCENTILE,
+) -> RealArray:
+    """Noise PSD from minimum statistics, Eqs. (4.8)-(4.10).
+
+    No noise-only region is needed. The power is smoothed in time (Eq. 4.7)
+    and a low quantile over time is taken per bin (Eq. 4.8). Inside a speech
+    pause that quantile is the noise; the ``bias`` factor undoes its downward
+    bias (Eq. 4.9). A quantile, rather than a single minimum, is used so that
+    a few unlucky frames cannot drive the estimate to zero.
+
+    This assumes the signal pauses. A continuous tone or sustained note has no
+    quiet frames, so the estimate then includes signal; give a noise-only
+    profile (Eq. 4.6) in that case.
+    """
+    if bias < 1.0:
+        raise ValueError(f"bias must be at least 1, got {bias}")
+    if not 0.0 <= quiet_percentile <= 50.0:
+        raise ValueError(f"quiet_percentile must lie in [0, 50], got {quiet_percentile}")
+    del sample_rate  # the quantile works per frame, so no time scale is needed
+
+    power = smoothed_power(noisy, n_fft, hop, window, smoothing=smoothing)
+    estimate = bias * np.percentile(power, quiet_percentile, axis=1)
+    return np.asarray(np.maximum(estimate, config.EPS), dtype=np.float64)
 
 
 def estimate_noise_psd(

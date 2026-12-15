@@ -67,13 +67,21 @@ lsd(clean, estimate, n_fft=512, hop=128) -> float
 ### 4.2 CLI
 
 ```
-spectraclean add-noise IN.wav -o OUT.wav --snr DB [--kind white|pink|file] [--noise-file F] [--seed N]
-spectraclean denoise   IN.wav -o OUT.wav --method {bandpass,specsub,wiener}
-                       [--noise-from START:END | --noise-file F] [--n-fft 512] [--hop 128]
+spectraclean add-noise IN.{wav,mp3,...} -o OUT.wav --snr DB [--kind white|pink|file]
+                      [--noise-file F] [--seed N] [--sr HZ]
+spectraclean denoise   IN.{wav,mp3,...} -o OUT.wav --method {bandpass,specsub,wiener}
+                       [--noise-from START:END | --noise-file F]
+                       [--noise-estimation {auto,profile,minimum}] [--n-fft 512] [--hop 128]
                        [--alpha 2.0] [--beta 0.02] [--a 0.98]
+                       [--block-seconds 30] [--overlap-seconds 0.5] [--normalize] [--sr HZ]
+spectraclean batch     IN_DIR -o OUT_DIR [--pattern '*.wav'] [--recursive]
+                       [same denoise options]
 spectraclean eval      --clean C.wav --noisy N.wav --denoised D.wav [--json]
-spectraclean spectrogram IN.wav -o OUT.png
+spectraclean spectrogram IN.{wav,mp3,...} -o OUT.png [--sr HZ]
 ```
+
+Input is WAV, MP3, FLAC, OGG, OPUS or M4A; compressed files are decoded with
+`ffmpeg`. Output is always 16-bit WAV.
 
 Exit codes: `0` success, `2` bad arguments, `3` I/O error. Errors are one human-readable line, with no stack trace unless `--debug`.
 
@@ -81,8 +89,8 @@ Exit codes: `0` success, `2` bad arguments, `3` I/O error. Errors are one human-
 
 Single page, three zones:
 
-1. **Input.** Upload WAV or pick a sample; optional "add synthetic noise" with SNR slider (−5 to 20 dB) and noise type.
-2. **Controls.** Method selector; parameter sliders appropriate to the method; noise-profile selector (first *N* seconds, or draw a region on the waveform).
+1. **Input.** Upload WAV, MP3, FLAC, OGG or M4A, or pick a sample; optional "add synthetic noise" with SNR slider (−5 to 20 dB) and noise type.
+2. **Controls.** Method selector; parameter sliders appropriate to the method; noise-estimate selector (`auto`, `minimum`, or a profile from the first *N* seconds).
 3. **Results.**
    - Audio players: original / noisy / denoised
    - Spectrograms of each, with a shared colour scale
@@ -102,7 +110,9 @@ Design principles: show the maths' key object (the gain mask) rather than hiding
 | `alpha` (over-subtraction) | 2.0 | Common starting point; tune per SNR |
 | `beta` (spectral floor) | 0.02 | Limits musical noise |
 | `a` (decision-directed) | 0.98 | Standard smoothing value |
-| Noise profile | first 0.5 s | Assumes the recording starts with noise only |
+| Noise estimate | `auto` | Use a profile when given, else minimum statistics |
+| Noise profile | first 0.5 s | Only used by the `profile` estimator; assumes a noise-only start |
+| Block length | 30 s, 0.5 s crossfade | Bounded memory on long files; joins are inaudible |
 
 ## 6. Data and evaluation protocol
 
@@ -111,14 +121,15 @@ Design principles: show the maths' key object (the gain mask) rather than hiding
 **Protocol:**
 
 - Input SNR grid: {−5, 0, 5, 10, 15} dB
-- Noise types: white, pink, ≥ 1 real noise
-- ≥ 20 utterances per cell, fixed seeds
+- Noise types: white, pink
+- Recorded speech from `data/` when present, else synthetic syllable-like bursts
+- 5 utterances per cell, fixed seeds
 - Report mean ± std of ΔSNR and SI-SDR per method per cell
 - Baselines: noisy input (no processing), band-pass filter
-- Optional: PESQ / STOI via external packages, reported separately and flagged as optional dependencies
-- One script (`scripts/run_benchmark.py`) regenerates `results/results.csv` and the README table
+- Two noise-estimation protocols: **oracle profile** (noise-only lead-in) and **hands-off** (minimum statistics, lead-in removed)
+- One script (`scripts/run_benchmark.py`) regenerates `results/results.csv` and `results/summary.md`
 
-**Caveat to state in the write-up:** noise-profile estimation uses a noise-only segment (an oracle-ish assumption). Include one experiment with a deliberately mis-estimated profile to show sensitivity.
+**Caveat to state in the write-up:** the profile estimator assumes a noise-only segment (A3), and the minimum-statistics estimator assumes pauses. Compare the two protocols to show the cost of removing (A3), and state that a fully continuous signal defeats both.
 
 ## 7. Quality bar
 
@@ -133,7 +144,7 @@ Design principles: show the maths' key object (the gain mask) rather than hiding
 | Risk | Mitigation |
 |---|---|
 | Musical noise makes output sound worse than the metric suggests | Include listening notes; tune β; compare Wiener's smoother gain |
-| Noise-only profile unavailable in real recordings | Document limitation; stretch goal: minimum-statistics noise tracking |
+| Noise-only profile unavailable in real recordings | Minimum statistics (`--noise-estimation minimum`) estimates the noise from pauses; documented limits |
 | Metrics (SNR) don't match perceived quality | Add SI-SDR, LSD; optionally STOI/PESQ |
 | Scope creep into ML denoisers | Keep as stretch goal after Stage 7 |
 

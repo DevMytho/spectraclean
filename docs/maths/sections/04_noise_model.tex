@@ -1,7 +1,8 @@
 \section{The Additive Noise Model}
 \label{sec:noise}
 
-\emph{Code mapping: \texttt{noise.py} (\texttt{add\_noise}, \texttt{estimate\_noise\_psd}).}
+\emph{Code mapping: \texttt{noise.py} (\texttt{add\_noise}, \texttt{estimate\_noise\_psd},
+\texttt{estimate\_noise\_psd\_min\_stats}).}
 
 \subsection{Model and assumptions}
 
@@ -21,6 +22,8 @@ where $s$ is the clean signal and $d$ is additive noise. Since the DFT is linear
   \item[(A3)] A noise-only segment of the recording is available for estimating the noise spectrum.
 \end{enumerate}
 Each is an idealisation, and the experiments should probe violations of A2 and A3.
+Section~\ref{sec:minstat} removes (A3) by estimating the noise from the pauses
+of the recording itself.
 
 \subsection{Power spectral densities}
 
@@ -69,3 +72,43 @@ Given $M$ noise-only frames $m=1,\dots,M$, estimate
   \hat\lambda_d[k]=\frac1M\sum_{m=1}^{M}\abs{Y[k,m]}^2 .
 \end{equation}
 This estimator is unbiased for $\lamD[k]$ by definition. A single periodogram value is, however, very noisy: for Gaussian noise, $\abs{D[k,m]}^2$ is exponentially distributed, so its standard deviation equals its mean. Averaging over frames reduces the variance (by roughly $1/M$; less when frames overlap, since overlapping frames are correlated). This is why the noise profile should span many frames, typically at least $0.3$--$0.5$\,s.
+
+\subsection{Minimum statistics: running without assumption (A3)}
+\label{sec:minstat}
+
+Many recordings contain no noise-only head or tail. In speech, however, there are
+pauses between words and syllables. The minimum-statistics idea~\cite{martin} is
+that in a pause the observed power falls to the noise floor, so a low quantile of
+the power over time estimates the noise per bin.
+
+First smooth the periodogram in time to reduce its variance,
+\begin{equation}\label{eq:minstat-smooth}
+  P[k,m]=a\,P[k,m-1]+(1-a)\,\abs{Y[k,m]}^2,
+\end{equation}
+with $P[k,0]=\abs{Y[k,0]}^2$ and $a\in[0,1)$ (the code uses $a=0.85$). Then take a
+low quantile $q$ over the frames,
+\begin{equation}\label{eq:minstat-quantile}
+  \hat\lambda_d[k]=b\;\mathcal{Q}_{q}\bigl(\{P[k,m]\}_{m=1}^{M}\bigr),
+\qquad q=5\%.
+\end{equation}
+
+\begin{remark}[Bias compensation]
+Taking a low quantile of noise alone underestimates the mean. For exponentially
+distributed periodogram values, $\mathcal{Q}_{q/c}\approx c\,\mathcal{Q}_{q}$,
+so a single factor $b$ corrects the scale. The value $b=1.9$ used in the code was
+chosen so that white noise gives an unbiased estimate (measured bias
+$-0.1$\,dB); it also absorbs the variance reduction from~\eqref{eq:minstat-smooth}.
+\end{remark}
+
+\begin{remark}[Validity condition]
+Equation~\eqref{eq:minstat-quantile} estimates the noise only if the quantile
+falls inside a pause. A continuous tone, a sustained note, or speech with no gap
+longer than a few frames violates this: the estimate then includes signal and the
+denoiser over-suppresses. In that case give a noise-only profile and use
+Eq.~\eqref{eq:psd-est}. The implementation therefore defaults to ``auto'': use a
+profile when one is given, minimum statistics otherwise.
+\end{remark}
+
+Because the estimate is a single vector $\hat\lambda_d[k]$, it is stationary by
+construction (A2); a time-varying estimate $\hat\lambda_d[k,m]$ would track slow
+noise changes, at the cost of a more involved gain rule.

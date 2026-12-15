@@ -41,3 +41,23 @@ PESQ (ITU-T P.862) predicts perceived speech quality, and STOI~\cite{taal} predi
 \subsection{Reporting protocol}
 
 For each method, input SNR and noise type, report the mean and standard deviation of $\Delta\SNR$ and SI-SDR over all test utterances, with fixed random seeds. Always include the unprocessed noisy input and a simple band-pass filter as baselines; a method that does not beat them has not demonstrated value.
+
+\subsection{Noise-estimation protocols}
+
+A result is only meaningful together with the information the method was given,
+so the benchmark reports two protocols.
+
+\begin{enumerate}
+  \item \textbf{Oracle profile.} A $0.5$\,s noise-only lead-in is available and
+the noise PSD is estimated by Eq.~\eqref{eq:psd-est}. This is the best case and
+upper-bounds the other protocol.
+  \item \textbf{Hands-off.} The lead-in is removed and the noise is estimated by
+minimum statistics, Eq.~\eqref{eq:minstat-quantile}, from the pauses alone. This
+is the realistic case: no oracle information, and no assumption (A3).
+\end{enumerate}
+
+Clean material is recorded speech from a local, uncommitted corpus when one is
+present, and synthetic syllable-like bursts otherwise. Synthetic tones flatter
+frequency-domain denoisers, because their spectra are sparse; recorded speech is
+the honest test. Both protocols use the same utterances, seeds and SNR grid, so
+the drop from oracle to hands-off measures the cost of removing (A3).

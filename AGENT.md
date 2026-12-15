@@ -23,7 +23,7 @@ The maintainer can switch modes by saying so:
 ## 3. Ground rules
 
 1. **Math first.** Every non-trivial function's docstring cites the equation or section in `docs/maths/` it implements (e.g. `See docs/maths/sections/05_spectral_subtraction.tex, Eq. (5.3)`).
-2. **From scratch in the core.** In `src/spectraclean/` modules `dft.py`, `stft.py`, and `filters/`, do **not** use `numpy.fft`, `scipy.signal`, or `librosa` to do the algorithm's work. They may be used **only in tests** as reference oracles, and in `io.py` / `app/` for convenience. Exception: once Stage 1 passes, `stft.py` may use the project's own FFT or `numpy.fft.rfft` for speed. This must be an explicit, documented switch (`backend="numpy"`).
+2. **From scratch in the core.** In `src/spectraclean/` modules `dft.py`, `stft.py`, and `filters/`, do **not** use `numpy.fft`, `scipy.signal`, or `librosa` to do the algorithm's work. They may be used **only in tests** as reference oracles, and in `io.py` / `app/` for convenience. Exception: once Stage 1 passes, `stft.py` may use the project's own FFT or `numpy.fft.rfft` for speed. This is the documented switch `backend="numpy"`, which is now the default; `backend="scratch"` runs the project's FFT and is what the tests use.
 3. **Tests are the definition of done.** No algorithm is "finished" until its tests in Section 6 pass. Never weaken or delete a test to make it pass; if a test seems wrong, explain why and ask.
 4. **Determinism.** All randomness goes through a `numpy.random.Generator` passed in or created from an explicit `seed`. Never call `np.random.seed` or the global RNG.
 5. **No magic numbers.** Defaults (`n_fft=512`, `hop=128`, `alpha=2.0`, `beta=0.02`, `a=0.98`) live in one place (`config.py`) with a comment on where each comes from.
@@ -38,13 +38,14 @@ The maintainer can switch modes by saying so:
 
 | Path | Purpose |
 |---|---|
-| `src/spectraclean/io.py` | Load/save WAV, `Audio` dataclass |
+| `src/spectraclean/io.py` | Load WAV/MP3/FLAC/OGG/M4A, save WAV, `Audio` dataclass |
 | `src/spectraclean/dft.py` | Naive DFT, radix-2 FFT |
 | `src/spectraclean/stft.py` | Windows, `stft`, `istft`, COLA check |
-| `src/spectraclean/noise.py` | Noise generation, `add_noise`, PSD estimation |
+| `src/spectraclean/noise.py` | Noise generation, `add_noise`, PSD estimation (profile and minimum statistics) |
 | `src/spectraclean/filters/` | `freq_filters.py`, `spectral_subtraction.py`, `wiener.py` |
 | `src/spectraclean/metrics.py` | SNR, ΔSNR, SI-SDR, LSD |
 | `src/spectraclean/pipeline.py` | High-level `denoise()` |
+| `src/spectraclean/stream.py` | Block-wise denoising of long files, `denoise_file` |
 | `src/spectraclean/cli.py` | Command-line interface |
 | `app/streamlit_app.py` | Demo UI |
 | `tests/` | pytest suite |
@@ -60,6 +61,8 @@ ruff check . && ruff format .  # lint + format
 mypy --strict src              # type-check
 cd docs/maths && latexmk -pdf main.tex   # build maths report
 streamlit run app/streamlit_app.py      # run demo
+python scripts/run_benchmark.py          # regenerate results/
+python scripts/make_figures.py           # regenerate docs/assets/
 ```
 
 Run lint, type-check and tests before declaring any task done.
