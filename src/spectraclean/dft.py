@@ -67,10 +67,10 @@ def fft(x: npt.ArrayLike) -> ComplexArray:
 
     levels = n.bit_length() - 1
     # Bit-reversal permutation: rev[i] = reverse of i in `levels` bits.
-    rev = np.zeros(n, dtype=np.intp)
-    index = np.arange(n, dtype=np.intp)
+    rev: npt.NDArray[np.intp] = np.zeros(n, dtype=np.intp)
+    index: npt.NDArray[np.intp] = np.arange(n, dtype=np.intp)
     for bit in range(levels):
-        rev = (rev << 1) | ((index >> bit) & 1)
+        rev = np.asarray((rev << 1) | ((index >> bit) & 1), dtype=np.intp)
     arr = cast(ComplexArray, np.asarray(arr[..., rev], dtype=np.complex128))
 
     size = 2

@@ -2,7 +2,7 @@
 
 **Fourier-domain audio denoising, built from the maths up.**
 
-SpectraClean takes a noisy audio file, moves it into the frequency domain with the (short-time) Fourier transform, suppresses the noise using classical signal-processing estimators, and transforms it back. Every algorithm is derived on paper first (see [`docs/maths/`](docs/maths/)), implemented from scratch in NumPy, and verified against reference implementations.
+SpectraClean takes a noisy audio file, moves it into the frequency domain with the (short-time) Fourier transform, suppresses the noise using classical signal-processing estimators, and transforms it back. Every algorithm is derived on paper first (see [`docs/maths/`](docs/maths/) and the [research report PDF](docs/maths/main.pdf)), implemented from scratch in NumPy, and verified against reference implementations.
 
 > **Status:** v0.2.0 — library, CLI, tests, benchmark, demo, streaming and a hands-off noise estimator are in place. See the [roadmap](#roadmap).
 
@@ -115,7 +115,7 @@ print(si_sdr_db(clean.samples, est))
    - Wiener: `G = ξ / (1 + ξ)`
 4. **Resynthesise.** Multiply `Y` by `G`, keep the noisy phase, inverse-STFT with overlap-add.
 
-Full derivations, assumptions, and proofs are in the [maths report](docs/maths/).
+Full derivations, assumptions, and proofs are in the [maths report](docs/maths/) ([PDF](docs/maths/main.pdf)).
 
 **Limit of the hands-off estimator:** it needs pauses. On a continuous tone or a sustained note there is no quiet moment, so the estimate includes signal and the output is over-suppressed. Give `--noise-from` in that case. The menu documents both choices.
 
@@ -178,7 +178,7 @@ cd docs/maths
 latexmk -pdf main.tex
 ```
 
-A prebuilt PDF is committed at `docs/maths/main.pdf`.
+A prebuilt PDF is committed at [`docs/maths/main.pdf`](docs/maths/main.pdf).
 
 ## Deployment (Streamlit Community Cloud)
 

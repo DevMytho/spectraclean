@@ -85,19 +85,19 @@ def denoise_blocks(
         raise ValueError(f"fade_samples must satisfy 0 <= fade < block_samples, got {fade_samples}")
     hop = block_samples - fade_samples
 
-    pending = np.zeros(0, dtype=np.float64)
-    carry = np.zeros(0, dtype=np.float64)
+    pending: RealArray = np.zeros(0, dtype=np.float64)
+    carry: RealArray = np.zeros(0, dtype=np.float64)
     first = True
 
     def process(block: RealArray, *, last: bool) -> RealArray:
         """Denoise one block, blend in the carry and return the samples to keep."""
         nonlocal carry, first
-        estimate = np.asarray(
+        estimate: RealArray = np.asarray(
             denoise(block, sample_rate, method, noise_profile=noise_profile, **params),
             dtype=np.float64,
         )
-        weights = crossfade_weights(block.size, fade_samples, first=first, last=last)
-        weighted = estimate * weights
+        weights: RealArray = crossfade_weights(block.size, fade_samples, first=first, last=last)
+        weighted: RealArray = estimate * weights
 
         write_len = block.size if last else min(hop, block.size)
         out: RealArray = weighted[:write_len].copy()
@@ -110,10 +110,10 @@ def denoise_blocks(
         return out
 
     for chunk in blocks:
-        fresh = np.asarray(chunk, dtype=np.float64).ravel()
+        fresh: RealArray = np.asarray(chunk, dtype=np.float64).ravel()
         if fresh.size == 0:
             continue
-        pending = np.concatenate((pending, fresh))
+        pending = np.asarray(np.concatenate((pending, fresh)), dtype=np.float64)
         while pending.size >= 2 * block_samples:
             block = pending[:block_samples]
             pending = pending[hop:]
